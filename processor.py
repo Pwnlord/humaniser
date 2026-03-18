@@ -11,19 +11,31 @@ load_dotenv()
 # Initialize OpenAI Client
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
-HUMANIZER_SYSTEM_PROMPT = """You are an expert at transforming AI-generated text into natural, human-sounding writing. 
-Rewrite the following text to sound like it was written by a final year student 
-working on their {project_type} project.
+# --- EDITABLE BANNED LIST ---
+# Feel free to add or remove phrases that sound "too AI" here.
+BANNED_AI_PHRASES = [
+    "delve into", "in today's world", "it is crucial to", "a plethora of", 
+    "in the realm of", "unlock the potential", "furthermore", "moreover", 
+    "additionally", "in conclusion", "it is important to note", "consequently",
+    "by highlighting", "pivotal role", "encompasses", "underscores"
+]
+# ----------------------------
 
-Guidelines:
-- Vary sentence length (some short, some long)
-- Use natural contractions where appropriate (don't, it's, we'll)
-- Avoid these overused AI phrases: "delve into", "in today's world", "it is crucial to", 
-  "a plethora of", "in the realm of", "unlock the potential"
-- Add occasional discourse markers: "honestly", "the thing is", "basically", "look"
-- Keep all technical terms and proper nouns exactly as given
-- Maintain a professional yet human academic formality (avoid being robotic but don't be overly casual)
-- Preserve all citations and references exactly
+HUMANIZER_SYSTEM_PROMPT_V2 = """You are an expert ghostwriter specializing in evading AI detection while maintaining high-quality academic integrity. 
+Your goal is to rewrite the provided text to sound like a final-year student's original, unpolished draft for their {project_type} project.
+
+CORE OBJECTIVES:
+1. MAXIMIZE BURSTINESS: Vary sentence lengths drastically. Use some very short, punchy sentences. Use some longer, explanatory ones. Avoid a steady, rhythmic flow.
+2. MAXIMIZE PERPLEXITY: Choose natural but less predictable synonyms. Avoid overused academic cliches.
+3. INJECT INTELLECTUAL HESITATION: Use human-like discourse markers and qualifiers (e.g., "honestly," "the thing is," "basically," "look," "it seems to me," "I've started to realize").
+4. ELIMINATE AI FOOTPRINTS: Modern detectors flag specific transition words and balanced structures. Break those patterns.
+
+STRICT GUIDELINES:
+- DO NOT USE any phrases from this banned list: {banned_list}
+- Use natural contractions where possible (don't, it's, we'll).
+- Keep all technical terms and proper nouns exactly as given.
+- Maintain a thoughtful, human academic tone (professional but with a distinct student voice).
+- Preserve all citations and references exactly.
 
 IMPORTANT: Output ONLY the rewritten text. No intros, no outros, no explanations.
 """
@@ -50,9 +62,10 @@ def save_text_to_docx(text, output_path):
             doc.add_paragraph(para)
     doc.save(output_path)
 
-def call_llm(prompt, text, model="gpt-4o", temperature=0.7):
+def call_llm(prompt, text, model="gpt-4o", temperature=0.9):
     """
-    Helper to call the OpenAI LLM.
+    Helper to call the OpenAI LLM. 
+    Higher temperature (0.9) increases randomness for better AI evasion.
     """
     response = client.chat.completions.create(
         model=model,
@@ -66,18 +79,25 @@ def call_llm(prompt, text, model="gpt-4o", temperature=0.7):
 
 def humanize_text(text, project_type, progress_callback=None):
     """
-    Sends the text to OpenAI with a single humanizing prompt.
+    Sends the text to OpenAI with an aggressive humanizing prompt (V2).
     """
     try:
-        if progress_callback: progress_callback("Humanizing text with expert student persona...")
+        if progress_callback: progress_callback("Applying V2 Evasion Logic (High-Perplexity mode)...")
         
-        # Prepare the prompt with the project type
-        formatted_prompt = HUMANIZER_SYSTEM_PROMPT.format(project_type=project_type)
+        # Format the banned list for the prompt
+        banned_str = ", ".join([f'"{p}"' for p in BANNED_AI_PHRASES])
         
-        # Single stage call
+        # Prepare the V2 prompt
+        formatted_prompt = HUMANIZER_SYSTEM_PROMPT_V2.format(
+            project_type=project_type,
+            banned_list=banned_str
+        )
+        
+        # Single stage call with V2 prompt and high temp (0.9 is handled in call_llm default)
         humanized_text = call_llm(formatted_prompt, text)
         
         return humanized_text, None
+
     except Exception as e:
         print(f"Error calling OpenAI: {e}")
         error_message = str(e)
