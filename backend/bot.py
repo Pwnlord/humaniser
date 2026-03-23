@@ -95,15 +95,30 @@ async def handle_project_type(update: Update, context: ContextTypes.DEFAULT_TYPE
     # Process
     try:
         import asyncio
-        loop = asyncio.get_event_loop()
+        import time
+        import logging
+        loop = asyncio.get_running_loop()
         
+        last_update = [0.0]
         def sync_progress_callback(update_text):
-            try:
-                loop.create_task(status_message.edit_text(f"⏳ {update_text}"))
-            except Exception as e:
-                logging.error(f"Error updating progress: {e}")
+            logging.info(f"Progress: {update_text}")
+            
+            # Enforce 1-second minimum delay between UI updates to prevent Telegram spam rate-limits
+            now = time.time()
+            if now - last_update[0] < 1.0:
+                time.sleep(1.0 - (now - last_update[0]))
+            last_update[0] = time.time()
 
-        success, message = process_document(input_path, output_path, mime_type, project_type, progress_callback=sync_progress_callback)
+            async def update_msg():
+                try:
+                    await status_message.edit_text(f"⏳ {update_text}")
+                except Exception as e:
+                    pass
+            asyncio.run_coroutine_threadsafe(update_msg(), loop)
+
+        success, message = await asyncio.to_thread(
+            process_document, input_path, output_path, mime_type, project_type, sync_progress_callback
+        )
         
         if success:
             await status_message.edit_text("✅ Humanization complete! Sending your document...")

@@ -19,9 +19,14 @@
 1.  Open a terminal in this folder.
 2.  Install dependencies:
     ```bash
-    pip install -r requirements.txt
+    pip install -r backend/requirements.txt
     ```
 3.  Start the bot:
     ```bash
+    cd backend
     python bot.py
+    ```
+    OR
+    ```bash
+    python -m backend.bot
     ```
