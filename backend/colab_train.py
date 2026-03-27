@@ -121,12 +121,17 @@ SYSTEM_PROMPT = (
     "to sound completely natural and human-written.\n"
 )
 
-def formatting_func(examples):
-    texts = []
-    for src, tgt in zip(examples["input_text"], examples["target_text"]):
-        text = "<|user|>\nHumanize the following text: " + src + " <|assistant|>\n" + tgt
-        texts.append(text)
-    return texts
+# ── Step 4: Final Dataset Preparation ────────────────────────────────
+print("4. Formatting datasets with ChatML template...")
+def map_chatml(example):
+    example["text"] = (
+        "<|user|>\nHumanize the following text: " + str(example["input_text"]) + 
+        " <|assistant|>\n" + str(example["target_text"]) + tokenizer.eos_token
+    )
+    return example
+
+train_ds = train_ds.map(map_chatml, remove_columns=train_ds.column_names)
+eval_ds = eval_ds.map(map_chatml, remove_columns=eval_ds.column_names)
 
 # ── Step 5: Start Training ─────────────────────────────────────────────
 print("5. Starting Training with SFTTrainer...")
@@ -152,8 +157,7 @@ trainer = SFTTrainer(
     eval_dataset=eval_ds,
     peft_config=peft_config,
     args=sft_config,
-    formatting_func=formatting_func,
-    processing_class=tokenizer,
+    dataset_text_field="text",
 )
 
 trainer.train()
