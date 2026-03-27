@@ -148,7 +148,6 @@ trainer = SFTTrainer(
     train_dataset=train_ds,
     eval_dataset=eval_ds,
     peft_config=peft_config,
-    max_seq_length=MAX_SEQ_LENGTH,
     tokenizer=tokenizer,
     args=training_args,
     formatting_func=formatting_func,
