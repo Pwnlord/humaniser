@@ -149,6 +149,7 @@ sft_config = SFTConfig(
     eval_strategy="steps",
     eval_steps=100,
     max_length=512,
+    dataset_text_field="text",
 )
 
 trainer = SFTTrainer(
@@ -157,7 +158,6 @@ trainer = SFTTrainer(
     eval_dataset=eval_ds,
     peft_config=peft_config,
     args=sft_config,
-    dataset_text_field="text",
 )
 
 trainer.train()
