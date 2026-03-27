@@ -2,10 +2,10 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List
 from pydantic import BaseModel
-from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+from transformers import AutoModelForCausalLM, AutoTokenizer
 import torch
 
-app = FastAPI(title="FLAN-T5 Humanizer API")
+app = FastAPI(title="TinyLlama Humanizer API")
 
 app.add_middleware(
     CORSMiddleware,
@@ -20,13 +20,17 @@ trial_usage_db = {}
 
 
 # Configuration
-MODEL_PATH = "./flan-t5-humanizer" 
+MODEL_PATH = "./tinyllama-humanizer" 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
 print(f"Loading model {MODEL_PATH} on {device}...")
 try:
     tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
-    model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_PATH).to(device)
+    model = AutoModelForCausalLM.from_pretrained(
+        MODEL_PATH,
+        torch_dtype=torch.float16 if device == "cuda" else torch.float32,
+        trust_remote_code=True
+    ).to(device)
     print("Model loaded successfully.")
 except Exception as e:
     print(f"Warning: Model could not be loaded immediately: {e}")
@@ -56,7 +60,6 @@ async def humanize_endpoint(request: HumanizeRequest, req: Request):
             raise HTTPException(status_code=402, detail="Trial exhausted. Please top-up to continue.")
             
         if used_words + words_to_process > 200:
-            # Cap the input to remaining free words
             allowed_words = 200 - used_words
             words = words[:allowed_words]
             request.text = " ".join(words)
@@ -65,33 +68,42 @@ async def humanize_endpoint(request: HumanizeRequest, req: Request):
             
         trial_usage_db[client_ip] = used_words + words_to_process
 
-        # Prefix the input text with the exact task instruction used in training
-        prompt = f"humanize text: {request.text}"
-        
-        inputs = tokenizer(prompt, return_tensors="pt", max_length=1024, truncation=True).to(device)
-            
-        outputs = model.generate(
-            **inputs,
-            max_new_tokens=request.max_length,
-            do_sample=False,
-            num_beams=4,
-            length_penalty=1.5,
-            early_stopping=True,
-            repetition_penalty=1.2
+        # Format input exactly as it was instructed during TinyLlama SFT training
+        prompt = (
+            "<|system|>\n"
+            "You are an expert academic writer. Rewrite the AI-generated text below "
+            "to sound completely natural and human-written.\n"
+            "<|user|>\n" + request.text + "\n<|assistant|>\n"
         )
         
-        humanized_text = tokenizer.decode(outputs[0], skip_special_tokens=True)
+        inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=1024).to(device)
+            
+        with torch.no_grad():
+            outputs = model.generate(
+                **inputs,
+                max_new_tokens=request.max_length,
+                do_sample=True,
+                temperature=0.7,
+                top_p=0.9,
+                repetition_penalty=1.1,
+                eos_token_id=tokenizer.eos_token_id,
+                pad_token_id=tokenizer.eos_token_id,
+            )
+        
+        input_length = inputs.input_ids.shape[1]
+        humanized_text = tokenizer.decode(outputs[0][input_length:], skip_special_tokens=True)
         
         return HumanizeResponse(
             original_text=request.text,
-            humanized_text=humanized_text,
+            humanized_text=humanized_text.strip(),
             is_trial_capped=is_capped,
             words_processed=words_to_process
         )
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 if __name__ == "__main__":
     import uvicorn
-    # Make sure to run this using: uvicorn api_server:app --reload
     uvicorn.run(app, host="0.0.0.0", port=8000)
