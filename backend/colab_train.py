@@ -64,8 +64,8 @@ try:
     df_hape = pd.DataFrame(load_dataset("browndw/human-ai-parallel-corpus", split="train"))
     df_hape[['base_id', 'source']] = df_hape['doc_id'].str.split('@', expand=True)
     
-    human_df = df_hape[df_hape['source'] == 'human'][['base_id', 'text']].rename(columns={'text': 'target_text'})
-    ai_df = df_hape[df_hape['source'] != 'human'][['base_id', 'text']].rename(columns={'text': 'input_text'})
+    human_df = df_hape[df_hape['source'] == 'chunk_2'][['base_id', 'text']].rename(columns={'text': 'target_text'})
+    ai_df = df_hape[~df_hape['source'].isin(['chunk_1', 'chunk_2'])][['base_id', 'text']].rename(columns={'text': 'input_text'})
     
     merged_hape = pd.merge(ai_df, human_df, on='base_id', how='inner')
     ds_hape = Dataset.from_pandas(merged_hape[['input_text', 'target_text']].dropna())
@@ -148,7 +148,6 @@ trainer = SFTTrainer(
     train_dataset=train_ds,
     eval_dataset=eval_ds,
     peft_config=peft_config,
-    dataset_text_field="input_text",
     max_seq_length=MAX_SEQ_LENGTH,
     tokenizer=tokenizer,
     args=training_args,
