@@ -37,3 +37,24 @@ venv.bak/
 # Project specific
 *.tmp
 temp/
+
+# Scratch / throwaway scripts
+tmp_*.py
+
+# macOS artifacts
+__MACOSX/
+.DS_Store
+
+# Node / frontend
+node_modules/
+.next/
+dist/
+
+# ML model artifacts (large binaries — store on HuggingFace Hub or Drive)
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.gguf
+backend/flan-t5-humanizer/
+backend/flan-t5-humanizer-ct2/
