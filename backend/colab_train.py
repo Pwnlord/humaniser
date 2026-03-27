@@ -143,8 +143,7 @@ sft_config = SFTConfig(
     report_to="none",
     eval_strategy="steps",
     eval_steps=100,
-    max_seq_length=512,
-    dataset_text_field="input_text", # Fallback for dataset mapping
+    max_length=512,
 )
 
 trainer = SFTTrainer(
