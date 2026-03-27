@@ -5,7 +5,7 @@ Branch: tinyllama-1.1b-humanizer
 INSTRUCTIONS:
 1. Open Google Colab: https://colab.research.google.com/
 2. Runtime -> Change Runtime Type -> T4 GPU
-3. First cell: !pip install -q transformers==4.45.2 trl==0.12.1 datasets accelerate bitsandbytes peft
+3. First cell: !pip install -q trl==0.9.6 peft accelerate bitsandbytes datasets
 4. Paste this entire script into the next cell and run.
 """
 
