@@ -1,127 +1,170 @@
 """
-Google Colab Training Script for FLAN-T5-Base MVP
+Google Colab Training Script - TinyLlama 1.1B Humanizer
+Branch: tinyllama-1.1b-humanizer
 
 INSTRUCTIONS:
-1. Open Google Colab (https://colab.research.google.com/)
-2. Create a new Notebook, go to Runtime -> Change Runtime Type -> Select T4 GPU.
-3. Add a cell and run: `!pip install -q transformers datasets evaluate accelerate torch pandas`
-4. Copy and paste the script below into the next cell and run it.
+1. Open Google Colab: https://colab.research.google.com/
+2. Runtime -> Change Runtime Type -> T4 GPU
+3. First cell: !pip install -Uq transformers datasets accelerate torch pandas bitsandbytes peft trl
+4. Paste this entire script into the next cell and run.
 """
 
 import torch
-from datasets import load_dataset, Dataset
-from transformers import AutoTokenizer, AutoModelForSeq2SeqLM, Seq2SeqTrainingArguments, Seq2SeqTrainer
 import pandas as pd
-import os
-
-MODEL_NAME = "google/flan-t5-base"
-OUTPUT_DIR = "./flan-t5-humanizer"
-
-print("1. Loading tokenizer and model...")
-tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_NAME)
-
-print("2. Downloading Datasets (CoEdIT + SciHRA-Detect) inside Colab...")
+import re
 import urllib.request
 import zipfile
-import re
+import shutil
+from datasets import load_dataset, Dataset, concatenate_datasets
+from transformers import AutoTokenizer, AutoModelForCausalLM, TrainingArguments, BitsAndBytesConfig
+from peft import LoraConfig, prepare_model_for_kbit_training
+from trl import SFTTrainer
 
-# A. Download CoEdIT
-dataset_hf = load_dataset("grammarly/coedit")
-train_df = pd.DataFrame(dataset_hf['train'])
-paraphrase_df = train_df[train_df['task'].str.contains('paraphrase|rewrite', case=False, na=False)].copy()
+MODEL_NAME = "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+OUTPUT_DIR = "./tinyllama-humanizer"
+MAX_SEQ_LENGTH = 512
 
-def clean_source(text):
-    cleaned = re.sub(r'^(Rewrite|Paraphrase).*?:\s*', '', text, flags=re.IGNORECASE)
-    return f"humanize text: {cleaned}"
+# ── Step 1: Load and Normalise Datasets ────────────────────────────────────
+print("1. Loading datasets (CoEdIT, SciHRA, HAP-E)...")
 
-paraphrase_df['input_text'] = paraphrase_df['src'].apply(clean_source)
-paraphrase_df['target_text'] = paraphrase_df['tgt']
-coedit_final = paraphrase_df[['input_text', 'target_text']].head(7000)
+def clean_coedit_prefix(text):
+    """Remove instruction prefixes that CoEdIT adds to its source sentences."""
+    return re.sub(r'^(Rewrite|Paraphrase|Rephrase|Make).*?:\s*', '', text, flags=re.IGNORECASE)
 
-# B. Download SciHRA-Detect
-scihra_zip_url = "https://raw.githubusercontent.com/mithuGit/SciHRA-Detect/main/data/scihra_detect.csv.zip"
-zip_path = "/content/scihra_detect.zip"
-
+# A. CoEdIT — general rephrasing (cap: 5,000)
 try:
-    urllib.request.urlretrieve(scihra_zip_url, zip_path)
-    with zipfile.ZipFile(zip_path, 'r') as zip_ref:
-        zip_ref.extractall("/content/")
-    
-    scihra_df = pd.read_csv("/content/scihra_detect.csv")
-    
-    # Check column names dynamically to prevent KeyErrors
-    ai_col = [c for c in scihra_df.columns if 'AGT' in c.upper() or 'AI' in c.upper()][0]
-    human_col = [c for c in scihra_df.columns if 'HGT' in c.upper() or 'HUMAN' in c.upper()][0]
-    
-    scihra_df['input_text'] = "humanize text: " + scihra_df[ai_col]
-    scihra_df['target_text'] = scihra_df[human_col]
-    scihra_final = scihra_df[['input_text', 'target_text']].dropna()
-    print(f"Successfully loaded {len(scihra_final)} SciHRA pairs.")
+    df_coedit = pd.DataFrame(load_dataset("grammarly/coedit", split="train"))
+    df_coedit = df_coedit[df_coedit["task"].str.contains("paraphrase|rewrite", case=False, na=False)].copy()
+    df_coedit["input_text"]  = df_coedit["src"].apply(clean_coedit_prefix)
+    df_coedit["target_text"] = df_coedit["tgt"]
+    ds_coedit = Dataset.from_pandas(df_coedit[["input_text", "target_text"]].head(5000))
+    print(f"  CoEdIT loaded: {len(ds_coedit)} pairs")
 except Exception as e:
-    print(f"Warning mapping SciHRA: {e}. Defaulting to generic mapping.")
-    scihra_final = pd.DataFrame(columns=['input_text', 'target_text'])
+    print(f"  CoEdIT failed: {e}")
+    ds_coedit = Dataset.from_pandas(pd.DataFrame(columns=["input_text", "target_text"]))
 
-# C. Merge and format
-final_df = pd.concat([coedit_final, scihra_final], ignore_index=True).sample(frac=1).reset_index(drop=True)
-print(f"Total training pairs: {len(final_df)}")
+# B. SciHRA-Detect — scientific abstracts, all valid pairs (~2,500)
+try:
+    urllib.request.urlretrieve(
+        "https://raw.githubusercontent.com/mithuGit/SciHRA-Detect/main/data/scihra_detect.csv.zip",
+        "/content/scihra.zip")
+    with zipfile.ZipFile("/content/scihra.zip") as z:
+        z.extract("scihra_detect.csv", "/content/")
+    df_scihra = pd.read_csv("/content/scihra_detect.csv")
+    # columns: 'agt' = AI-generated, 'hgt' = human-generated
+    ds_scihra = Dataset.from_pandas(
+        pd.DataFrame({"input_text": df_scihra["agt"], "target_text": df_scihra["hgt"]}).dropna())
+    print(f"  SciHRA loaded: {len(ds_scihra)} pairs")
+except Exception as e:
+    print(f"  SciHRA failed: {e}")
+    ds_scihra = Dataset.from_pandas(pd.DataFrame(columns=["input_text", "target_text"]))
 
-dataset = Dataset.from_pandas(final_df)
-dataset = dataset.train_test_split(test_size=0.1)
+# C. HAP-E — exact parallel AI-to-human corpus
+try:
+    df_hape = pd.DataFrame(load_dataset("browndw/human-ai-parallel-corpus", split="train"))
+    pairs = []
+    for ai_col in ["llama70b_text", "gpt4o_text"]:
+        if ai_col in df_hape.columns:
+            pairs.append(df_hape[[ai_col, "human_text"]].rename(
+                columns={ai_col: "input_text", "human_text": "target_text"}))
+    hape_df = pd.concat(pairs, ignore_index=True).dropna() if pairs else pd.DataFrame(columns=["input_text", "target_text"])
+    ds_hape = Dataset.from_pandas(hape_df)
+    print(f"  HAP-E loaded: {len(ds_hape)} pairs")
+except Exception as e:
+    print(f"  HAP-E failed: {e}")
+    ds_hape = Dataset.from_pandas(pd.DataFrame(columns=["input_text", "target_text"]))
 
-def preprocess_function(examples):
-    # Ensure the instruction prefix is present (it should already be in your CSV, but just in case)
-    inputs = [ex if ex.startswith("humanize text:") else f"humanize text: {ex}" for ex in examples["input_text"]]
-    targets = examples["target_text"]
-    
-    model_inputs = tokenizer(inputs, max_length=512, truncation=True, padding="max_length")
-    labels = tokenizer(text_target=targets, max_length=512, truncation=True, padding="max_length")
-    
-    model_inputs["labels"] = labels["input_ids"]
-    return model_inputs
+# Merge all parallel datasets and create a 5% validation split
+full_ds = concatenate_datasets([ds_coedit, ds_scihra, ds_hape]).shuffle(seed=42)
+splits   = full_ds.train_test_split(test_size=0.05, seed=42)
+train_ds = splits["train"]
+eval_ds  = splits["test"]
+print(f"  Training pairs  : {len(train_ds)}")
+print(f"  Validation pairs: {len(eval_ds)}\n")
 
-print("3. Tokenizing Datasets...")
-tokenized_datasets = dataset.map(preprocess_function, batched=True)
+# ── Step 2: Load TinyLlama with 4-bit QLoRA ──────────────────────────────
+print("2. Loading TinyLlama 1.1B with 4-bit quantisation...")
+bnb_config = BitsAndBytesConfig(
+    load_in_4bit=True,
+    bnb_4bit_quant_type="nf4",
+    bnb_4bit_compute_dtype=torch.float16,
+    bnb_4bit_use_double_quant=True,
+)
+tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+tokenizer.pad_token = tokenizer.eos_token
 
-print("4. Setting up Training Arguments...")
-training_args = Seq2SeqTrainingArguments(
+model = AutoModelForCausalLM.from_pretrained(
+    MODEL_NAME,
+    quantization_config=bnb_config,
+    device_map="auto",
+    trust_remote_code=True,
+)
+model = prepare_model_for_kbit_training(model)
+
+# ── Step 3: LoRA Adapters ───────────────────────────────────────────────
+print("3. Applying LoRA adapters...")
+peft_config = LoraConfig(
+    r=8,
+    lora_alpha=16,
+    target_modules=["q_proj", "v_proj", "k_proj", "o_proj"],
+    lora_dropout=0.05,
+    bias="none",
+    task_type="CAUSAL_LM",
+)
+
+# ── Step 4: Instruction Formatting ─────────────────────────────────────
+SYSTEM_PROMPT = (
+    "<|system|>\n"
+    "You are an expert academic writer. Rewrite the AI-generated text below "
+    "to sound completely natural and human-written.\n"
+)
+
+def formatting_func(examples):
+    texts = []
+    for src, tgt in zip(examples["input_text"], examples["target_text"]):
+        text = "<|user|>\nHumanize the following text: " + src + " <|assistant|>\n" + tgt
+        texts.append(text)
+    return texts
+
+# ── Step 5: Start Training ─────────────────────────────────────────────
+print("5. Starting Training with SFTTrainer...")
+training_args = TrainingArguments(
     output_dir=OUTPUT_DIR,
-    eval_strategy="epoch",
-    learning_rate=2e-5,
-    per_device_train_batch_size=2,
+    per_device_train_batch_size=4,
     gradient_accumulation_steps=4,
-    per_device_eval_batch_size=2,
-    weight_decay=0.01,
-    save_total_limit=2,
-    num_train_epochs=3, # MVP baseline
-    predict_with_generate=True,
-    fp16=torch.cuda.is_available(),
-    logging_steps=50,
+    learning_rate=2e-4,
+    logging_steps=10,
+    num_train_epochs=1,
+    save_steps=100,
+    fp16=True,
+    optim="paged_adamw_32bit",
+    report_to="none",
+    eval_strategy="steps",
+    eval_steps=100,
 )
 
-trainer = Seq2SeqTrainer(
+trainer = SFTTrainer(
     model=model,
+    train_dataset=train_ds,
+    eval_dataset=eval_ds,
+    peft_config=peft_config,
+    dataset_text_field="input_text",
+    max_seq_length=MAX_SEQ_LENGTH,
+    tokenizer=tokenizer,
     args=training_args,
-    train_dataset=tokenized_datasets["train"],
-    eval_dataset=tokenized_datasets["test"],
-    processing_class=tokenizer,
+    formatting_func=formatting_func,
 )
 
-print("5. Starting Training...")
 trainer.train()
 
-print("6. Saving Fine-Tuned Model...")
+# ── Step 6: Save & Download ────────────────────────────────────────────
+print("6. Saving and packaging model...")
 trainer.save_model(OUTPUT_DIR)
-tokenizer.save_pretrained(OUTPUT_DIR)
+shutil.make_archive("tinyllama-humanizer", "zip", OUTPUT_DIR)
 
-print("7. Zipping model for download...")
-import shutil
-shutil.make_archive("flan-t5-humanizer", 'zip', OUTPUT_DIR)
-
-print("Training Complete! The zip file is ready.")
+print("\n✅ Training Complete! Download 'tinyllama-humanizer.zip' from the files sidebar.")
 try:
     from google.colab import files
-    print("Triggering automatic download...")
-    files.download("flan-t5-humanizer.zip")
-except ImportError:
-    print("Please download 'flan-t5-humanizer.zip' from the Colab file browser on the left.")
+    files.download("tinyllama-humanizer.zip")
+except:
+    pass
