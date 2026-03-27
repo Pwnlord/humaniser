@@ -45,13 +45,29 @@ def main():
     except Exception as e:
         print(f"Warning: Could not load SciHRA-Detect ({e}). Proceeding with just CoEdIT.")
         scihra_final = pd.DataFrame(columns=['input_text', 'target_text'])
+    
+    print("3. Loading HAP-E (Normalization & Cleaning)...")
+    try:
+        dataset_hape = load_dataset("browndw/human-ai-parallel-corpus", split="train")
+        df_hape = pd.DataFrame(dataset_hape)
+        df_hape[['base_id', 'source']] = df_hape['doc_id'].str.split('@', expand=True)
+        
+        human_df = df_hape[df_hape['source'] == 'human'][['base_id', 'text']].rename(columns={'text': 'target_text'})
+        ai_df = df_hape[df_hape['source'] != 'human'][['base_id', 'text']].rename(columns={'text': 'input_text'})
+        
+        hape_df = pd.merge(ai_df, human_df, on='base_id', how='inner')[['input_text', 'target_text']].dropna()
+        
+        print(f"✅ Successfully loaded {len(hape_df)} HAP-E pairs.")
+    except Exception as e:
+        print(f"Warning: Failed to load HAP-E - {e}")
+        hape_df = pd.DataFrame(columns=['input_text', 'target_text'])
     finally:
         # Cleanup temp files
         if os.path.exists(zip_path): os.remove(zip_path)
         if os.path.exists("scihra_detect.csv"): os.remove("scihra_detect.csv")
 
     print("\n4. Merging datasets for Option 1 MVP...")
-    final_df = pd.concat([coedit_final, scihra_final], ignore_index=True)
+    final_df = pd.concat([coedit_final, scihra_final, hape_df], ignore_index=True)
     
     # Shuffle the dataset so Colab doesn't see all CoEdIT first, then all SciHRA
     final_df = final_df.sample(frac=1).reset_index(drop=True)

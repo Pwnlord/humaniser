@@ -62,13 +62,13 @@ except Exception as e:
 # C. HAP-E — exact parallel AI-to-human corpus
 try:
     df_hape = pd.DataFrame(load_dataset("browndw/human-ai-parallel-corpus", split="train"))
-    pairs = []
-    for ai_col in ["llama70b_text", "gpt4o_text"]:
-        if ai_col in df_hape.columns:
-            pairs.append(df_hape[[ai_col, "human_text"]].rename(
-                columns={ai_col: "input_text", "human_text": "target_text"}))
-    hape_df = pd.concat(pairs, ignore_index=True).dropna() if pairs else pd.DataFrame(columns=["input_text", "target_text"])
-    ds_hape = Dataset.from_pandas(hape_df)
+    df_hape[['base_id', 'source']] = df_hape['doc_id'].str.split('@', expand=True)
+    
+    human_df = df_hape[df_hape['source'] == 'human'][['base_id', 'text']].rename(columns={'text': 'target_text'})
+    ai_df = df_hape[df_hape['source'] != 'human'][['base_id', 'text']].rename(columns={'text': 'input_text'})
+    
+    merged_hape = pd.merge(ai_df, human_df, on='base_id', how='inner')
+    ds_hape = Dataset.from_pandas(merged_hape[['input_text', 'target_text']].dropna())
     print(f"  HAP-E loaded: {len(ds_hape)} pairs")
 except Exception as e:
     print(f"  HAP-E failed: {e}")
