@@ -144,6 +144,7 @@ sft_config = SFTConfig(
     num_train_epochs=1,
     save_steps=100,
     fp16=True,
+    bf16=False,
     optim="paged_adamw_32bit",
     report_to="none",
     eval_strategy="steps",
