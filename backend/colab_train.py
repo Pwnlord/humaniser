@@ -5,7 +5,9 @@ Branch: tinyllama-1.1b-humanizer
 INSTRUCTIONS:
 1. Open Google Colab: https://colab.research.google.com/
 2. Runtime -> Change Runtime Type -> T4 GPU
-3. First cell: !pip install -q transformers datasets accelerate bitsandbytes peft trl
+3. First cell:
+   !pip install -Uq transformers datasets accelerate bitsandbytes peft trl
+   !pip install -Uq torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
 4. Paste this entire script into the next cell and run.
 """
 
@@ -128,7 +130,7 @@ def formatting_func(examples):
 
 # ── Step 5: Start Training ─────────────────────────────────────────────
 print("5. Starting Training with SFTTrainer...")
-training_args = TrainingArguments(
+sft_config = SFTConfig(
     output_dir=OUTPUT_DIR,
     per_device_train_batch_size=4,
     gradient_accumulation_steps=4,
@@ -141,6 +143,8 @@ training_args = TrainingArguments(
     report_to="none",
     eval_strategy="steps",
     eval_steps=100,
+    max_seq_length=512,
+    dataset_text_field="input_text", # Fallback for dataset mapping
 )
 
 trainer = SFTTrainer(
@@ -148,9 +152,9 @@ trainer = SFTTrainer(
     train_dataset=train_ds,
     eval_dataset=eval_ds,
     peft_config=peft_config,
-    tokenizer=tokenizer,
-    args=training_args,
+    args=sft_config,
     formatting_func=formatting_func,
+    processing_class=tokenizer,
 )
 
 trainer.train()
