@@ -100,6 +100,7 @@ model = AutoModelForCausalLM.from_pretrained(
     quantization_config=bnb_config,
     device_map="auto",
     trust_remote_code=True,
+    torch_dtype=torch.float16,
 )
 model = prepare_model_for_kbit_training(model)
 
