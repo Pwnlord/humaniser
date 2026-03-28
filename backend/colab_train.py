@@ -102,7 +102,6 @@ model = AutoModelForCausalLM.from_pretrained(
     trust_remote_code=True,
     torch_dtype=torch.float16,
 )
-model.to(torch.float16)  # Force absolute Float16 casting
 model = prepare_model_for_kbit_training(model)
 
 # ── Step 3: LoRA Adapters ───────────────────────────────────────────────
