@@ -68,11 +68,11 @@ async def humanize_endpoint(request: HumanizeRequest, req: Request):
             
         trial_usage_db[client_ip] = used_words + words_to_process
 
-        # Format input exactly as it was instructed during TinyLlama SFT training
+        # Format input exactly as
         prompt = (
             "<|system|>\n"
-            "You are an expert academic writer. Rewrite the AI-generated text below "
-            "to sound completely natural and human-written.\n"
+            "You are a text humanization expert. Rewrite the following text to sound "
+            "natural, human-written, and engaging, while strictly preserving its original meaning and facts.\n"
             "<|user|>\n" + request.text + "\n<|assistant|>\n"
         )
         

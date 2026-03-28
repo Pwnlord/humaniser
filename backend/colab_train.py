@@ -118,16 +118,17 @@ peft_config = LoraConfig(
 # ── Step 4: Instruction Formatting ─────────────────────────────────────
 SYSTEM_PROMPT = (
     "<|system|>\n"
-    "You are an expert academic writer. Rewrite the AI-generated text below "
-    "to sound completely natural and human-written.\n"
+    "You are a text humanization expert. Rewrite the following text to sound "
+    "natural, human-written, and engaging, while strictly preserving its original meaning and facts.\n"
 )
 
 # ── Step 4: Final Dataset Preparation ────────────────────────────────
 print("4. Formatting datasets with ChatML template...")
 def map_chatml(example):
     example["text"] = (
-        "<|user|>\nHumanize the following text: " + str(example["input_text"]) + 
-        " <|assistant|>\n" + str(example["target_text"]) + tokenizer.eos_token
+        SYSTEM_PROMPT + 
+        "<|user|>\n" + str(example["input_text"]) + 
+        "\n<|assistant|>\n" + str(example["target_text"]) + tokenizer.eos_token
     )
     return example
 
