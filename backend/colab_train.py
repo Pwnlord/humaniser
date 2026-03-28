@@ -102,6 +102,7 @@ model = AutoModelForCausalLM.from_pretrained(
     trust_remote_code=True,
     torch_dtype=torch.float16,
 )
+model.to(torch.float16)  # Force absolute Float16 casting
 model = prepare_model_for_kbit_training(model)
 
 # ── Step 3: LoRA Adapters ───────────────────────────────────────────────
@@ -145,7 +146,7 @@ sft_config = SFTConfig(
     logging_steps=10,
     num_train_epochs=1,
     save_steps=100,
-    fp16=True,
+    fp16=False,
     bf16=False,
     optim="paged_adamw_32bit",
     report_to="none",
