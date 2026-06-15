@@ -58,3 +58,4 @@ dist/
 *.gguf
 backend/flan-t5-humanizer/
 backend/flan-t5-humanizer-ct2/
+cutted_out/

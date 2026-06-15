@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sleek AI — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --black: #080808;
+    --off-black: #111111;
+    --card: #141414;
+    --card-hover: #1a1a1a;
+    --border: #222222;
+    --border-bright: #2e2e2e;
+    --gold: #C9A84C;
+    --gold-light: #E2C47A;
+    --gold-dim: rgba(201,168,76,0.12);
+    --gold-dim2: rgba(201,168,76,0.06);
+    --white: #F5F2EC;
+    --muted: #888880;
+    --text: #D8D4CC;
+    --red: #c0392b;
+    --red-bg: rgba(192,57,43,0.18);
+    --amber: #b7600a;
+    --amber-bg: rgba(183,96,10,0.18);
+    --green: #4caf7d;
+    --green-bg: rgba(76,175,125,0.15);
+    --sidebar-w: 220px;
+    --sidebar-collapsed-w: 60px;
+    --topbar-h: 58px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+
+  body {
+    background: var(--black);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.4;
+  }
+
+  /* ── SHELL ── */
+  .shell {
+    display: grid;
+    grid-template-columns: var(--sidebar-w) 1fr;
+    grid-template-rows: var(--topbar-h) 1fr;
+    height: 100vh;
+    transition: grid-template-columns 0.3s ease;
+  }
+
+  .shell.collapsed { grid-template-columns: var(--sidebar-collapsed-w) 1fr; }
+
+  /* ── TOPBAR ── */
+  .topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 1.5rem 0 0;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    z-index: 50;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    width: var(--sidebar-w);
+    padding: 0 1.5rem;
+    border-right: 1px solid var(--border);
+    height: 100%;
+    transition: width 0.3s ease;
+    flex-shrink: 0;
+  }
+
+  .shell.collapsed .topbar-left {
+    width: var(--sidebar-collapsed-w);
+    padding: 0;
+    justify-content: center;
+  }
+
+  .logo {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: var(--white);
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .logo span { color: var(--gold); }
+  .shell.collapsed .logo-text { display: none; }
+  .logo-icon { color: var(--gold); font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; font-weight: 600; }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .token-pill {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 1px solid rgba(201,168,76,0.3);
+    background: var(--gold-dim);
+    padding: 0.4rem 1rem;
+    font-size: 0.78rem;
+    color: var(--gold);
+    letter-spacing: 0.06em;
+    cursor: default;
+  }
+
+  .token-icon {
+    width: 14px; height: 14px;
+    border: 1.5px solid var(--gold);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.5rem;
+    flex-shrink: 0;
+  }
+
+  .avatar-btn {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    background: var(--gold-dim);
+    border: 1px solid var(--gold);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--gold);
+    cursor: pointer;
+    position: relative;
+    transition: background 0.2s;
+    letter-spacing: 0.05em;
+  }
+
+  .avatar-btn:hover { background: rgba(201,168,76,0.2); }
+
+  .avatar-dropdown {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    background: var(--card);
+    border: 1px solid var(--border-bright);
+    min-width: 200px;
+    z-index: 200;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+    display: none;
+  }
+
+  .avatar-dropdown.open { display: block; }
+
+  .dropdown-user {
+    padding: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dropdown-username { font-size: 0.85rem; color: var(--white); font-weight: 400; margin-bottom: 0.2rem; }
+  .dropdown-email { font-size: 0.72rem; color: var(--muted); }
+
+  .dropdown-item {
+    padding: 0.75rem 1rem;
+    font-size: 0.8rem;
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .dropdown-item:hover { background: var(--card-hover); color: var(--white); }
+  .dropdown-item.danger { color: #e05555; }
+  .dropdown-item.danger:hover { background: rgba(224,85,85,0.08); }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    grid-column: 1;
+    grid-row: 2;
+    background: var(--card);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    position: relative;
+  }
+
+  .sidebar-nav { flex: 1; padding: 1rem 0; }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1.5rem;
+    font-size: 0.83rem;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    border-left: 2px solid transparent;
+  }
+
+  .nav-item:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+
+  .nav-item.active {
+    color: var(--gold);
+    border-left-color: var(--gold);
+    background: var(--gold-dim2);
+  }
+
+  .shell.collapsed .nav-item { padding: 0.75rem 0; justify-content: center; gap: 0; }
+  .shell.collapsed .nav-label { display: none; }
+
+  .nav-icon { font-size: 1rem; flex-shrink: 0; width: 20px; text-align: center; }
+
+  .nav-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 0.5rem 1rem;
+  }
+
+  .shell.collapsed .nav-divider { margin: 0.5rem; }
+
+  /* ── COLLAPSE BUTTON — highly visible ── */
+  .collapse-btn {
+    position: absolute;
+    top: 50%;
+    right: -16px;
+    transform: translateY(-50%);
+    width: 32px; height: 32px;
+    background: var(--gold);
+    border: 2px solid var(--black);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.75rem;
+    color: var(--black);
+    font-weight: 700;
+    z-index: 60;
+    transition: all 0.2s;
+    box-shadow: 0 0 0 1px var(--gold), 0 4px 12px rgba(201,168,76,0.4);
+    line-height: 1;
+  }
+
+  .collapse-btn:hover {
+    background: var(--gold-light);
+    box-shadow: 0 0 0 1px var(--gold-light), 0 4px 16px rgba(201,168,76,0.6);
+    transform: translateY(-50%) scale(1.1);
+  }
+
+  /* ── MAIN ── */
+  .main {
+    grid-column: 2;
+    grid-row: 2;
+    overflow-y: auto;
+    background: var(--black);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+  }
+
+  .page-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.5rem;
+    font-weight: 300;
+    color: var(--white);
+    letter-spacing: 0.03em;
+  }
+
+  .page-subtitle { font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem; letter-spacing: 0.05em; }
+
+  .new-doc-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: transparent;
+    border: 1px solid var(--border-bright);
+    color: var(--muted);
+    padding: 0.5rem 1rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .new-doc-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+  /* ── PANELS ── */
+  .panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 520px;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.015);
+    flex-shrink: 0;
+  }
+
+  .panel-label { font-size: 0.65rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+
+  .panel-actions { display: flex; align-items: center; gap: 0.5rem; }
+
+  .panel-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 0.28rem 0.7rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .panel-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+  .panel-btn.active {
+    background: var(--gold-dim);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  .file-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: var(--gold-dim);
+    border: 1px solid rgba(201,168,76,0.25);
+    padding: 0.25rem 0.65rem;
+    font-size: 0.65rem;
+    color: var(--gold);
+    max-width: 160px;
+  }
+
+  .file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip-remove { cursor: pointer; opacity: 0.6; font-size: 0.8rem; flex-shrink: 0; }
+  .chip-remove:hover { opacity: 1; }
+
+  /* ── INPUT MODES ── */
+  /* Edit mode */
+  .panel-textarea {
+    flex: 1;
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    padding: 1rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.88rem;
+    line-height: 1.75;
+    resize: none;
+    outline: none;
+    min-height: 280px;
+  }
+
+  .panel-textarea::placeholder { color: var(--muted); }
+
+  /* Highlight mode */
+  .highlight-view {
+    flex: 1;
+    padding: 1rem;
+    font-size: 0.88rem;
+    line-height: 1.9;
+    overflow-y: auto;
+    display: none;
+    min-height: 280px;
+  }
+
+  .highlight-view.active { display: block; }
+
+  .hl-sentence {
+    border-radius: 2px;
+    padding: 1px 2px;
+    cursor: default;
+    transition: filter 0.2s;
+  }
+
+  .hl-high { background: var(--red-bg); border-bottom: 1.5px solid var(--red); color: var(--white); }
+  .hl-mixed { background: var(--amber-bg); border-bottom: 1.5px solid var(--amber); color: var(--white); }
+  .hl-human { background: var(--green-bg); border-bottom: 1.5px solid var(--green); color: var(--white); }
+
+  /* AI CHECK LEGEND */
+  .ai-legend {
+    display: none;
+    align-items: center;
+    gap: 1.2rem;
+    padding: 0.6rem 1rem;
+    border-top: 1px solid var(--border);
+    background: rgba(255,255,255,0.01);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  .ai-legend.active { display: flex; }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.68rem;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .legend-dot.high { background: var(--red); }
+  .legend-dot.mixed { background: var(--amber); }
+  .legend-dot.human { background: var(--green); }
+
+  /* INPUT SCORE STRIP */
+  .input-score-strip {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid var(--border);
+    background: rgba(255,255,255,0.01);
+    flex-shrink: 0;
+    gap: 1rem;
+  }
+
+  .input-score-strip.active { display: flex; }
+
+  .input-score-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .input-score-value {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.4rem;
+    font-weight: 300;
+    color: #e05555;
+    line-height: 1;
+  }
+
+  .input-score-track {
+    flex: 1;
+    height: 3px;
+    background: var(--border);
+    overflow: hidden;
+    max-width: 120px;
+  }
+
+  .input-score-fill {
+    height: 100%;
+    background: #e05555;
+    width: 91%;
+    transition: width 0.6s ease;
+  }
+
+  .input-detector-label {
+    font-size: 0.62rem;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .sleek-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: var(--gold-dim);
+    border: 1px solid rgba(201,168,76,0.25);
+    color: var(--gold);
+    font-size: 0.58rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.15rem 0.5rem;
+  }
+
+  /* INTENSITY */
+  .intensity-wrap {
+    padding: 0.6rem 1rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+  }
+
+  .intensity-label { font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); flex-shrink: 0; }
+
+  .intensity-options { display: flex; gap: 0.4rem; align-items: center; }
+
+  .intensity-opt {
+    border: 1px solid var(--border);
+    padding: 0.22rem 0.65rem;
+    font-size: 0.68rem;
+    color: var(--muted);
+    opacity: 0.4;
+    cursor: not-allowed;
+    letter-spacing: 0.05em;
+  }
+
+  .coming-soon-badge {
+    display: inline-flex;
+    align-items: center;
+    background: var(--gold-dim2);
+    border: 1px solid rgba(201,168,76,0.2);
+    color: var(--gold);
+    font-size: 0.56rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 0.12rem 0.45rem;
+  }
+
+  /* INPUT FOOTER */
+  .input-footer {
+    padding: 0.65rem 1rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-shrink: 0;
+    background: rgba(255,255,255,0.01);
+    flex-wrap: wrap;
+  }
+
+  .word-status { font-size: 0.7rem; color: var(--gold); letter-spacing: 0.04em; }
+  .formats-hint { font-size: 0.6rem; color: var(--muted); opacity: 0.5; letter-spacing: 0.05em; margin-top: 0.1rem; }
+
+  .footer-btns { display: flex; gap: 0.5rem; flex-shrink: 0; }
+
+  .check-ai-btn {
+    background: transparent;
+    border: 1px solid var(--border-bright);
+    color: var(--muted);
+    padding: 0.55rem 1rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .check-ai-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+  .humanise-btn {
+    background: var(--gold);
+    color: var(--black);
+    border: none;
+    padding: 0.55rem 1.2rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+
+  .humanise-btn:hover { background: var(--gold-light); box-shadow: 0 4px 20px rgba(201,168,76,0.25); }
+
+  /* ── OUTPUT PANEL ── */
+  .ai-score-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .score-item { padding: 0.75rem 1rem; }
+  .score-item:first-child { border-right: 1px solid var(--border); }
+
+  .score-label { font-size: 0.58rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.3rem; }
+
+  .score-value { font-family: 'Cormorant Garamond', serif; font-size: 1.6rem; font-weight: 300; line-height: 1; margin-bottom: 0.3rem; }
+  .score-value.high { color: #e05555; }
+  .score-value.low { color: var(--green); }
+
+  .score-track { height: 3px; background: var(--border); overflow: hidden; margin-bottom: 0.3rem; }
+  .score-fill { height: 100%; }
+  .score-fill.high { background: #e05555; width: 94%; }
+  .score-fill.low { background: var(--green); width: 3%; }
+
+  .score-detector-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .score-detectors { font-size: 0.58rem; color: var(--muted); letter-spacing: 0.03em; }
+
+  .output-content { flex: 1; overflow-y: auto; position: relative; }
+
+  .output-text { padding: 1rem; font-size: 0.88rem; line-height: 1.75; color: var(--text); }
+
+  .blur-section { position: relative; padding: 0 1rem; }
+
+  .blur-text {
+    font-size: 0.88rem;
+    line-height: 1.75;
+    color: var(--text);
+    filter: blur(5px);
+    user-select: none;
+    pointer-events: none;
+    opacity: 0.6;
+  }
+
+  .blur-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(to bottom, transparent 0%, rgba(8,8,8,0.7) 25%, rgba(8,8,8,0.96) 55%);
+    padding: 1rem;
+  }
+
+  .blur-card {
+    background: var(--card);
+    border: 1px solid var(--border-bright);
+    padding: 1.5rem;
+    text-align: center;
+    max-width: 290px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  }
+
+  .blur-card-eyebrow {
+    font-size: 0.58rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 0.6rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+  }
+
+  .blur-card-eyebrow::before, .blur-card-eyebrow::after { content: ''; width: 14px; height: 1px; background: var(--gold); }
+
+  .blur-card h4 { font-family: 'Cormorant Garamond', serif; font-size: 1.15rem; font-weight: 300; color: var(--white); margin-bottom: 0.4rem; line-height: 1.3; }
+
+  .blur-card p { font-size: 0.75rem; color: var(--muted); line-height: 1.6; margin-bottom: 1rem; }
+
+  .buy-btn {
+    background: var(--gold);
+    color: var(--black);
+    border: none;
+    padding: 0.6rem 1.2rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    width: 100%;
+    transition: all 0.2s;
+  }
+
+  .buy-btn:hover { background: var(--gold-light); }
+
+  .no-sub-badge { display: flex; align-items: center; justify-content: center; gap: 0.35rem; margin-top: 0.6rem; font-size: 0.6rem; color: var(--muted); letter-spacing: 0.05em; }
+  .no-sub-badge::before { content: '✓'; color: var(--gold); }
+
+  .output-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid var(--border);
+    background: rgba(255,255,255,0.01);
+    flex-shrink: 0;
+  }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    background: var(--card);
+    border: 1px solid var(--border-bright);
+    border-left: 3px solid var(--green);
+    padding: 0.75rem 1.2rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.78rem;
+    color: var(--text);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    z-index: 200;
+    animation: slideInToast 0.3s ease;
+  }
+
+  .toast-check { color: var(--green); }
+  .toast-strong { color: var(--white); font-weight: 400; }
+
+  @keyframes slideInToast {
+    from { opacity: 0; transform: translateX(20px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* ONBOARDING */
+  .tour-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(4px);
+    z-index: 300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .tour-card {
+    background: var(--card);
+    border: 1px solid var(--border-bright);
+    max-width: 400px;
+    width: 90%;
+    padding: 2.5rem;
+    position: relative;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.7);
+    animation: tourIn 0.4s ease;
+  }
+
+  @keyframes tourIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .tour-step-indicator { display: flex; gap: 0.4rem; margin-bottom: 1.5rem; }
+  .tour-dot { width: 20px; height: 3px; background: var(--border-bright); transition: background 0.2s; }
+  .tour-dot.active { background: var(--gold); }
+
+  .tour-eyebrow { font-size: 0.62rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); margin-bottom: 0.75rem; }
+
+  .tour-card h3 { font-family: 'Cormorant Garamond', serif; font-size: 1.8rem; font-weight: 300; color: var(--white); line-height: 1.2; margin-bottom: 0.75rem; }
+  .tour-card h3 em { font-style: italic; color: var(--gold); }
+  .tour-card p { font-size: 0.85rem; color: var(--muted); line-height: 1.7; margin-bottom: 2rem; }
+
+  .tour-actions { display: flex; align-items: center; justify-content: space-between; }
+
+  .tour-skip { font-size: 0.72rem; color: var(--muted); cursor: pointer; letter-spacing: 0.06em; background: none; border: none; transition: color 0.2s; }
+  .tour-skip:hover { color: var(--text); }
+
+  .tour-next { background: var(--gold); color: var(--black); border: none; padding: 0.65rem 1.8rem; font-family: 'DM Sans', sans-serif; font-size: 0.75rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; transition: all 0.2s; }
+  .tour-next:hover { background: var(--gold-light); }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-bright); }
+
+  /* RESPONSIVE */
+  @media (max-width: 1024px) {
+    .shell { grid-template-columns: var(--sidebar-collapsed-w) 1fr !important; }
+    .topbar-left { width: var(--sidebar-collapsed-w) !important; padding: 0 !important; justify-content: center; }
+    .logo-text { display: none !important; }
+    .nav-label { display: none !important; }
+    .nav-item { padding: 0.75rem 0; justify-content: center; }
+    .collapse-btn { display: none; }
+  }
+
+  @media (max-width: 768px) {
+    .panels { grid-template-columns: 1fr; }
+    .main { padding: 1rem; }
+    .footer-btns { width: 100%; }
+    .humanise-btn, .check-ai-btn { flex: 1; text-align: center; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ONBOARDING TOUR -->
+<div class="tour-overlay" id="tour-overlay">
+  <div class="tour-card">
+    <div class="tour-step-indicator">
+      <div class="tour-dot active" id="dot-1"></div>
+      <div class="tour-dot" id="dot-2"></div>
+      <div class="tour-dot" id="dot-3"></div>
+    </div>
+    <div class="tour-eyebrow" id="tour-eyebrow">Welcome</div>
+    <h3 id="tour-heading">Welcome to <em>Sleek AI</em></h3>
+    <p id="tour-body">Your AI humaniser — paste any AI-generated text and make it completely undetectable in seconds.</p>
+    <div class="tour-actions">
+      <button class="tour-skip" id="tour-skip">Skip tour</button>
+      <button class="tour-next" id="tour-next">Next →</button>
+    </div>
+  </div>
+</div>
+
+<!-- SHELL -->
+<div class="shell" id="shell">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="logo">
+        <span class="logo-icon">S</span><span class="logo-text">leek<span>AI</span></span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="token-pill">
+        <div class="token-icon">⬡</div>
+        <span id="token-display">3,500 tokens</span>
+      </div>
+      <div style="position:relative;">
+        <div class="avatar-btn" id="avatar-btn">JO</div>
+        <div class="avatar-dropdown" id="avatar-dropdown">
+          <div class="dropdown-user">
+            <div class="dropdown-username">James Okonkwo</div>
+            <div class="dropdown-email">james.o@student.ac.uk</div>
+          </div>
+          <div class="dropdown-item">⚙ Settings</div>
+          <div class="dropdown-item danger">→ Sign Out</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <nav class="sidebar-nav">
+      <div class="nav-item active">
+        <span class="nav-icon">✦</span>
+        <span class="nav-label">Humaniser</span>
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">◷</span>
+        <span class="nav-label">History</span>
+      </div>
+      <div class="nav-divider"></div>
+      <div class="nav-item">
+        <span class="nav-icon">◈</span>
+        <span class="nav-label">Pricing</span>
+      </div>
+      <div class="nav-divider"></div>
+      <div class="nav-item">
+        <span class="nav-icon">?</span>
+        <span class="nav-label">Help</span>
+      </div>
+    </nav>
+    <button class="collapse-btn" id="collapse-btn" title="Collapse sidebar">‹</button>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <div class="page-header">
+      <div>
+        <div class="page-title">Humaniser</div>
+        <div class="page-subtitle">Paste or upload your document · First 100 words per document are free</div>
+      </div>
+      <button class="new-doc-btn">+ New Document</button>
+    </div>
+
+    <div class="panels">
+
+      <!-- ── INPUT PANEL ── -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-label">Your Document</span>
+          <div class="panel-actions">
+            <div class="file-chip">
+              <span>essay_draft.docx</span>
+              <span class="chip-remove">×</span>
+            </div>
+            <button class="panel-btn" id="edit-btn" style="display:none;" onclick="switchToEdit()">✎ Edit</button>
+            <button class="panel-btn">↑ Upload</button>
+          </div>
+        </div>
+
+        <!-- EDITABLE TEXTAREA -->
+        <textarea class="panel-textarea" id="input-textarea">The utilisation of machine learning algorithms has fundamentally transformed the landscape of modern academia. Students and researchers are increasingly leveraging artificial intelligence tools to generate written content, thereby raising significant questions about academic integrity and the authenticity of scholarly work. This phenomenon has prompted educational institutions to implement sophisticated detection mechanisms designed to identify AI-generated text within submitted assignments and research papers.
+
+Furthermore, the proliferation of large language models has created a situation whereby the boundaries between human-authored and machine-generated content have become increasingly difficult to discern. This has resulted in considerable debate among educators, policymakers, and students regarding the appropriate use of AI in academic contexts.
+
+The implications of this technological advancement extend beyond the immediate academic environment. In professional settings, the ability to communicate effectively and authentically remains paramount, necessitating that individuals develop genuine writing competencies that transcend the capabilities of automated systems.</textarea>
+
+        <!-- HIGHLIGHT VIEW (shown after Check for AI) -->
+        <div class="highlight-view" id="highlight-view">
+          <span class="hl-sentence hl-high">The utilisation of machine learning algorithms has fundamentally transformed the landscape of modern academia.</span>
+          <span> </span>
+          <span class="hl-sentence hl-high">Students and researchers are increasingly leveraging artificial intelligence tools to generate written content, thereby raising significant questions about academic integrity and the authenticity of scholarly work.</span>
+          <span> </span>
+          <span class="hl-sentence hl-high">This phenomenon has prompted educational institutions to implement sophisticated detection mechanisms designed to identify AI-generated text within submitted assignments and research papers.</span>
+          <br><br>
+          <span class="hl-sentence hl-mixed">Furthermore, the proliferation of large language models has created a situation whereby the boundaries between human-authored and machine-generated content have become increasingly difficult to discern.</span>
+          <span> </span>
+          <span class="hl-sentence hl-mixed">This has resulted in considerable debate among educators, policymakers, and students regarding the appropriate use of AI in academic contexts.</span>
+          <br><br>
+          <span class="hl-sentence hl-human">The implications of this technological advancement extend beyond the immediate academic environment.</span>
+          <span> </span>
+          <span class="hl-sentence hl-mixed">In professional settings, the ability to communicate effectively and authentically remains paramount, necessitating that individuals develop genuine writing competencies that transcend the capabilities of automated systems.</span>
+        </div>
+
+        <!-- INPUT AI SCORE STRIP (shown after check) -->
+        <div class="input-score-strip" id="input-score-strip">
+          <div>
+            <div class="input-score-label">Overall AI Score</div>
+            <div style="display:flex;align-items:baseline;gap:0.5rem;margin-top:0.2rem;">
+              <div class="input-score-value">91%</div>
+              <div class="input-score-track"><div class="input-score-fill"></div></div>
+            </div>
+          </div>
+          <div class="input-detector-label">
+            Analysed by
+            <span class="sleek-badge">✦ Sleek AI Detector</span>
+          </div>
+        </div>
+
+        <!-- LEGEND (shown after check) -->
+        <div class="ai-legend" id="ai-legend">
+          <div class="legend-item"><div class="legend-dot high"></div>High AI (&gt;75%)</div>
+          <div class="legend-item"><div class="legend-dot mixed"></div>Mixed (40–75%)</div>
+          <div class="legend-item"><div class="legend-dot human"></div>Human (&lt;40%)</div>
+        </div>
+
+        <!-- INTENSITY -->
+        <div class="intensity-wrap">
+          <span class="intensity-label">Intensity</span>
+          <div class="intensity-options">
+            <div class="intensity-opt">Subtle</div>
+            <div class="intensity-opt">Balanced</div>
+            <div class="intensity-opt">Aggressive</div>
+          </div>
+          <span class="coming-soon-badge">Coming Soon</span>
+        </div>
+
+        <!-- FOOTER -->
+        <div class="input-footer">
+          <div>
+            <div class="word-status" id="word-status">247 words · 247 tokens will be used · Ready to humanise</div>
+            <div class="formats-hint">Supports .txt · .pdf · .doc / .docx</div>
+          </div>
+          <div class="footer-btns">
+            <button class="check-ai-btn" id="check-ai-btn" onclick="runAICheck()">Check for AI</button>
+            <button class="humanise-btn" id="humanise-btn">Humanise My Text →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── OUTPUT PANEL ── -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-label">Humanised Output</span>
+          <div class="panel-actions">
+            <button class="panel-btn">⎘ Copy</button>
+            <button class="panel-btn">↓ Download</button>
+          </div>
+        </div>
+
+        <!-- AI SCORE COMPARISON -->
+        <div class="ai-score-bar">
+          <div class="score-item">
+            <div class="score-label">AI Score — Before</div>
+            <div class="score-value high">91%</div>
+            <div class="score-track"><div class="score-fill high"></div></div>
+            <div class="score-detector-row">
+              <span class="score-detectors">Analysed by</span>
+              <span class="sleek-badge">✦ Sleek AI Detector</span>
+            </div>
+          </div>
+          <div class="score-item">
+            <div class="score-label">AI Score — After</div>
+            <div class="score-value low">3%</div>
+            <div class="score-track"><div class="score-fill low"></div></div>
+            <div class="score-detector-row">
+              <span class="score-detectors">Verified by</span>
+              <span class="sleek-badge">✦ Sleek AI Detector</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- OUTPUT CONTENT -->
+        <div class="output-content">
+          <div class="output-text">
+            <div class="output-visible">
+              Machine learning has quietly reshaped how we think about writing and research in higher education. Students and academics are turning to AI tools more than ever, which raises real questions about what it means to produce original work. Schools have responded by rolling out detection systems to catch AI-written submissions — and the arms race has well and truly begun.
+
+What makes this tricky is that the line between human and machine writing has never been blurrier. A well-prompted language model can produce prose that reads naturally, holds an argument together, and even mimics a writer's voice. This has sparked genuine disagreement among teachers, administrators, and students about where AI fits into academic life.
+            </div>
+          </div>
+
+          <!-- BLUR GATE -->
+          <div class="blur-section">
+            <div class="blur-text">
+              The ripple effects reach far beyond the classroom. Out in the working world, being able to write clearly and convincingly still matters — perhaps more than ever. Employers and collaborators want to know there's a real mind behind the words, not just a model filling in the blanks.
+
+As detection tools grow more sophisticated and AI models grow more capable, the question stops being technical and starts being philosophical. What do we owe each other in terms of intellectual honesty? These are not easy questions, but they are ones we can no longer defer.
+            </div>
+            <div class="blur-overlay">
+              <div class="blur-card">
+                <div class="blur-card-eyebrow">Unlock Full Output</div>
+                <h4>You've used your<br>100 free words.</h4>
+                <p>Buy tokens to unlock the full <strong style="color:var(--white)">247 words</strong> — tokens never expire.</p>
+                <button class="buy-btn">Buy Tokens →</button>
+                <div class="no-sub-badge">No subscription · Tokens never expire</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="output-actions">
+          <span style="font-size:0.65rem;color:var(--muted);letter-spacing:0.06em;">100 of 247 words visible</span>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- TOAST -->
+<div class="toast">
+  <span class="toast-check">✓</span>
+  <span><span class="toast-strong">247 tokens used</span> · 3,253 remaining</span>
+</div>
+
+<script>
+  // ── TOUR ──
+  const tourSteps = [
+    { eyebrow: 'Welcome', heading: 'Welcome to <em>Sleek AI</em>', body: 'Your AI humaniser — paste any AI-generated text and make it completely undetectable in seconds.', btn: 'Next →' },
+    { eyebrow: 'Step 2 of 3', heading: 'Paste or <em>upload</em> your document', body: 'Drop in your essay, assignment or any AI-generated draft. We support .txt, .pdf, and .docx files of any length.', btn: 'Next →' },
+    { eyebrow: 'Step 3 of 3', heading: 'First 100 words are <em>always free</em>', body: "Every document gets 100 free words. Buy tokens to unlock the full output — they never expire and there's no subscription.", btn: 'Get Started →' }
+  ]
+
+  let currentStep = 0
+  const tourOverlay = document.getElementById('tour-overlay')
+
+  function updateTour() {
+    const s = tourSteps[currentStep]
+    document.getElementById('tour-eyebrow').textContent = s.eyebrow
+    document.getElementById('tour-heading').innerHTML = s.heading
+    document.getElementById('tour-body').textContent = s.body
+    document.getElementById('tour-next').textContent = s.btn
+    document.getElementById('dot-1').classList.toggle('active', currentStep >= 0)
+    document.getElementById('dot-2').classList.toggle('active', currentStep >= 1)
+    document.getElementById('dot-3').classList.toggle('active', currentStep >= 2)
+  }
+
+  document.getElementById('tour-next').addEventListener('click', () => {
+    if (currentStep < tourSteps.length - 1) { currentStep++; updateTour() }
+    else { tourOverlay.style.display = 'none' }
+  })
+
+  document.getElementById('tour-skip').addEventListener('click', () => {
+    tourOverlay.style.display = 'none'
+  })
+
+  // ── SIDEBAR COLLAPSE ──
+  const shell = document.getElementById('shell')
+  const collapseBtn = document.getElementById('collapse-btn')
+  let collapsed = false
+
+  collapseBtn.addEventListener('click', () => {
+    collapsed = !collapsed
+    shell.classList.toggle('collapsed', collapsed)
+    collapseBtn.textContent = collapsed ? '›' : '‹'
+  })
+
+  // ── AVATAR DROPDOWN ──
+  const avatarBtn = document.getElementById('avatar-btn')
+  const avatarDropdown = document.getElementById('avatar-dropdown')
+
+  avatarBtn.addEventListener('click', e => { e.stopPropagation(); avatarDropdown.classList.toggle('open') })
+  document.addEventListener('click', () => avatarDropdown.classList.remove('open'))
+
+  // ── WORD COUNT ──
+  const textarea = document.getElementById('input-textarea')
+  const wordStatus = document.getElementById('word-status')
+
+  function updateWordCount() {
+    const words = textarea.value.trim() === '' ? 0 : textarea.value.trim().split(/\s+/).length
+    if (words === 0) {
+      wordStatus.textContent = 'Paste or upload a document to begin'
+      wordStatus.style.color = 'var(--muted)'
+    } else if (words < 30) {
+      wordStatus.textContent = `${words} words · Add ${30 - words} more to humanise`
+      wordStatus.style.color = 'var(--muted)'
+    } else {
+      wordStatus.textContent = `${words.toLocaleString()} words · ${words.toLocaleString()} tokens will be used · Ready to humanise`
+      wordStatus.style.color = 'var(--gold)'
+    }
+  }
+
+  textarea.addEventListener('input', updateWordCount)
+
+  // ── CHECK FOR AI ──
+  let aiChecked = false
+
+  function runAICheck() {
+    if (aiChecked) return
+
+    const btn = document.getElementById('check-ai-btn')
+    btn.textContent = 'Checking...'
+    btn.style.opacity = '0.5'
+    btn.style.pointerEvents = 'none'
+
+    setTimeout(() => {
+      // Switch to highlight view
+      textarea.style.display = 'none'
+      document.getElementById('highlight-view').classList.add('active')
+      document.getElementById('input-score-strip').classList.add('active')
+      document.getElementById('ai-legend').classList.add('active')
+      document.getElementById('edit-btn').style.display = 'flex'
+
+      btn.textContent = '↺ Re-check'
+      btn.style.opacity = '1'
+      btn.style.pointerEvents = 'auto'
+      btn.classList.add('active')
+      aiChecked = true
+    }, 1200)
+  }
+
+  function switchToEdit() {
+    textarea.style.display = 'block'
+    document.getElementById('highlight-view').classList.remove('active')
+    document.getElementById('input-score-strip').classList.remove('active')
+    document.getElementById('ai-legend').classList.remove('active')
+    document.getElementById('edit-btn').style.display = 'none'
+    document.getElementById('check-ai-btn').textContent = 'Check for AI'
+    document.getElementById('check-ai-btn').classList.remove('active')
+    aiChecked = false
+    textarea.focus()
+  }
+</script>
+
+</body>
+</html>
