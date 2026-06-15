@@ -24,6 +24,9 @@ MANIFEST
 
 # Environments
 .env
+.env.*
+!.env.example
+!.env.local.example
 .venv
 env/
 venv/
@@ -33,24 +36,52 @@ venv.bak/
 
 # Logs
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
 # Project specific
 *.tmp
 temp/
+tmp/
 
 # Scratch / throwaway scripts
 tmp_*.py
 
-# macOS artifacts
+# OS artifacts
 __MACOSX/
 .DS_Store
+Thumbs.db
 
 # Node / frontend
 node_modules/
 .next/
+.vercel/
+out/
 dist/
+coverage/
+*.tsbuildinfo
 
-# ML model artifacts (large binaries — store on HuggingFace Hub or Drive)
+# Python tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Archives / packaged artifacts
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+
+# Local training/data artifacts
+*.jsonl
+backend/*training*.csv
+backend/SciHRA-Detect-Extracted/
+
+# ML model artifacts (large binaries - store on HuggingFace Hub or Drive)
 *.safetensors
 *.bin
 *.pt
