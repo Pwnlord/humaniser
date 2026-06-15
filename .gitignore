@@ -79,6 +79,7 @@ htmlcov/
 # Local training/data artifacts
 *.jsonl
 backend/*training*.csv
+backend/SciHRA-Detect/
 backend/SciHRA-Detect-Extracted/
 
 # ML model artifacts (large binaries - store on HuggingFace Hub or Drive)
